@@ -1,5 +1,5 @@
 // sw.js
-const CACHE_NAME = 'money-tracker-v2';
+const CACHE_NAME = 'money-tracker-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

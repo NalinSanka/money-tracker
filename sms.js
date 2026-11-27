@@ -19,7 +19,7 @@ const SMS = {
   parse(text) {
     if (!text) return null;
     const t = String(text).replace(/\s+/g, " ").trim();
-    if (/declin|reversed|failed|OTP|one.time password/i.test(t)) return null;
+    if (/declin|reversed|failed|verification code|\bOTP (?:is|code)\b|one.time password/i.test(t)) return null;
     if (/payment made|towards settlement|payment received|thank you for your payment/i.test(t)) return null;
     let m;
 
@@ -57,11 +57,19 @@ const SMS = {
                date: this.ymd(m[5], m[4], m[3]), bank: "" };
     }
     // Generic debit: "LKR 1,500.00 debited from your account ... on 26/11/26"
+    // HNB account: "LKR 4,025.00 debited to Ac No:XXXX on 27/11/26 15:45:25 Reason:MB:Shop name Bal:LKR ..."
     m = t.match(/(LKR|Rs\.?)\s*([\d,]+(?:\.\d+)?)\s+(?:has been |was )?debited.*?(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/i);
     if (m) {
+      let merchant = "Account debit";
+      const why = t.match(/Reason:\s*(.+?)\s+Bal:/i);
       const at = t.match(/\bat\s+([A-Z0-9][^,.]{2,40})/i);
-      return { type: "expense", amount: this.num(m[2]), currency: "LKR", merchant: at ? this.clean(at[1]) : "Account debit",
-               date: this.ymd(m[5], m[4], m[3]), bank: "" };
+      if (why) {
+        const r = why[1].replace(/^MB[:\s]+/i, "");
+        const bill = r.match(/^BillPmt\/([^\/]+)/i);
+        merchant = bill ? bill[1] + " bill" : r;
+      } else if (at) merchant = at[1];
+      return { type: "expense", amount: this.num(m[2]), currency: "LKR", merchant: this.clean(merchant),
+               date: this.ymd(m[5], m[4], m[3]), bank: /Ac No/i.test(t) ? "HNB" : "" };
     }
     return null;
   },
